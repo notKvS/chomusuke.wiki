@@ -14,4 +14,4 @@ for listeners. This wiki explains how it is built.
 | [Security Model](Security-Model) | The trust boundaries and what protects each one |
 | [Renderer](Renderer) | The React app: navigation, state, the player, queue, theming, and what the phone shares |
 | [Android App](Android-App) | The phone app: Tauri shell, phone UI, Rust torrent engine, native playback, what is not there yet |
-| [Build, Test and Release](Build-Test-and-Release) | Tooling, development setup, the mobile scripts, CI, releases (desktop only for now), auto-update |
+| [Build, Test and Release](Build-Test-and-Release) | Tooling, development setup, the mobile scripts, CI, releases (desktop and Android), auto-update |

@@ -4,8 +4,7 @@ The Android app lives in `mobile/`. It is a Tauri 2 shell around a React phone U
 [core](Architecture#the-shared-core) and the desktop renderer's hooks and pages. It runs its own torrent engine, written
 in Rust, so no computer is needed.
 
-It is not released yet: `.github/workflows/release.yml` only builds the desktop installers (see
-[Build, Test and Release](Build-Test-and-Release)). Plugins, saved albums, sharing, backup, updates and Discord are not
+Every release includes a signed APK for 64-bit ARM phones (see [Releases](#releases)). Plugins, saved albums, sharing, backup, updates and Discord are not
 on the phone yet. See [What is not on the phone](#what-is-not-on-the-phone).
 
 ## Layout
@@ -266,6 +265,34 @@ indexer. The page logs `[fixture] magnet: …` to the console; paste that magnet
 
 `tauri.conf.json` runs `npm run mobile:ui` before `tauri dev` and before `tauri build`, so each run starts from a freshly
 built page. There is no dev server or hot reload.
+
+## Releases
+
+The `android` job in `.github/workflows/release.yml` builds the release APK alongside the desktop installers (see
+[Build, Test and Release](Build-Test-and-Release#ci-and-releases-githubworkflowsreleaseyml)):
+
+- **One ABI.** `--target aarch64` builds for 64-bit ARM only, which covers current phones and keeps the APK small.
+- **Version.** `--config '{"version":"X.Y.Z"}'` sets `versionName` to the release version, and Tauri derives
+  `versionCode` from it (major × 1,000,000 + minor × 1,000 + patch), so each release installs over the last one.
+- **Signing.** `app/build.gradle.kts` signs release builds when `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`
+  and `ANDROID_KEY_ALIAS` are set. Without them, `tauri android build` makes an unsigned APK as before. The workflow
+  writes the keystore from the `ANDROID_KEYSTORE_BASE64` secret and uses the alias `chomusuke`.
+- **The file** is `Chomusuke-<version>-android-arm64.apk` on the GitHub release.
+
+### The signing keystore
+
+Android only installs an update signed with the same key as the installed app. Make the keystore once, keep a backup
+outside the repository, and never replace it: with a new key, everyone would have to uninstall first (and lose their
+ratings and playlists).
+
+```powershell
+keytool -genkeypair -v -keystore chomusuke-release.jks -alias chomusuke -keyalg RSA -keysize 4096 -validity 10000 -storetype PKCS12
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("chomusuke-release.jks")) | Set-Clipboard
+```
+
+Then add two repository secrets (Settings → Secrets and variables → Actions): `ANDROID_KEYSTORE_BASE64` (the
+clipboard) and `ANDROID_KEYSTORE_PASSWORD` (the password `keytool` asked for). A PKCS12 keystore uses the same password
+for the key. Without the secrets, the `android` job fails, and with it the release.
 
 ## Tests
 

@@ -92,7 +92,7 @@ component tests).
 | Windows | NSIS installer (per-user, not one-click) and zip, x64 |
 | macOS | dmg and zip, unsigned (`identity: null`) |
 | Linux | AppImage and deb, x64 |
-| Android | Not packaged here. Build locally with `npx tauri android build --apk --debug` (see [Android App](Android-App#run-and-build)) |
+| Android | Not packaged here: Tauri builds the APK (see [Android App](Android-App#releases)) |
 
 Artifacts are named `${productName}-${version}-${os}-${arch}.${ext}`. The app id is `com.chomusuke.app`, `asar` is on and
 `npmRebuild` is off, because `node-datachannel` ships a prebuilt binary. `publish: github` only generates the update
@@ -101,14 +101,15 @@ metadata files; electron-builder never uploads anything itself.
 ## CI and releases (`.github/workflows/release.yml`)
 
 One workflow, on every push to `master` or on manual dispatch (`bump`: auto, patch, minor, major, plus an optional exact
-`version`). It builds the desktop installers only. No APK is built or released yet, and CI does not run `check:core` or
-the Rust tests.
+`version`). It builds the desktop installers and a signed Android APK. CI does not run `check:core` or the Rust tests.
 
 ```mermaid
 flowchart LR
   check["check: lint, typecheck, test"] --> version["version: next semver"]
   version --> build["build: Windows, macOS, Linux"]
+  version --> android["android: signed arm64 APK"]
   build --> release["release: tag, notes, upload"]
+  android --> release
 ```
 
 1. **check** runs `npm ci`, lint, typecheck and tests. Typecheck includes the core and mobile projects, and tests include
@@ -117,7 +118,11 @@ flowchart LR
    bump or exact version is validated with `semver`. It stops if there is nothing to release.
 3. **build** runs on three operating systems: `npm ci`, `npm run setup`, `npm run build`, then
    `electron-builder --publish never` with the version injected and code signing disabled.
-4. **release** downloads all artifacts and either runs `semantic-release` (auto) or `gh release create` (manual).
+4. **android** runs on Ubuntu next to **build**: Node, JDK 17, Rust with the `aarch64-linux-android` target, and the
+   runner's Android SDK and NDK. It decodes the signing keystore from the repository secrets, runs
+   `tauri android build --apk --target aarch64` with the release version, and uploads
+   `Chomusuke-<version>-android-arm64.apk`. See [Android App](Android-App#releases).
+5. **release** downloads all artifacts and either runs `semantic-release` (auto) or `gh release create` (manual).
 
 Release notes come from Conventional Commits (with gitmoji after the type, e.g. `feat: :sparkles: …`). A breaking change
 bumps major, `feat` bumps minor, and `fix`, `perf`, `refactor`, `style`, `chore`, `ci`, `build`, `docs` and `test` bump
