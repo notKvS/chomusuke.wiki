@@ -1,23 +1,30 @@
 # Renderer
 
-The interface is a React 19 app in `src/renderer/src/`. It has no network access and no Node: it talks to the main
-process only through `window.chomusuke` (see [Main Process](Main-Process)).
+The interface is a React 19 app in `src/renderer/src/`. On the desktop it has no network access and no Node: it talks to
+the main process only through `window.chomusuke` (see [Main Process](Main-Process)).
+
+The Android app reuses most of it. The hooks, the pages (`PageContent`), the theme code and the global styles are shared;
+only the shell that lays them out differs (`mobile/ui/MobileApp.tsx`, see [Android App](Android-App)).
 
 ## Structure
 
-- `main.tsx` loads fonts and styles, applies the saved theme **before first paint** (no colour flash), then renders
-  `<App/>`.
-- `App.tsx` is the shell. It creates every hook once and passes the results down as props to `TopBar`, `Sidebar`,
-  `PageContent`, `PlayerBar`, a toast, the update prompt, the particles layer and a one-time splash.
+- `main.tsx` imports `global-styles.ts` first (fonts and the cascade-layer order, shared with the phone entry), applies the
+  saved theme **before first paint** (no colour flash), then renders `<App/>`.
+- `useShell.ts` is the wiring both shells share. It creates the player with its queue and radio, ratings, playlists,
+  navigation, the album loader and searches, and the actions the pages call (`submitSearch`, `playSong`, `goSettings`…).
+  `useShell(setToast, createAudio?)` takes an optional audio factory.
+- `App.tsx` is the desktop shell. It calls `useShell`, adds the desktop layout (appearance, sidebar state, the lyrics panel)
+  and passes the results down as props to `TopBar`, `Sidebar`, `PageContent`, `PlayerBar`, a toast, the update
+  prompt, the particles layer and a one-time splash.
 - Space toggles play/pause unless a text field or button has focus.
 - Renderer-side persistence is `localStorage` only (volume, appearance, background image, sidebar state, chart regions).
   Everything else, such as library, playlists, ratings and history, is owned by main.
 
 ## State
 
-There is no Redux, Zustand or global store. State lives in custom hooks (`usePlayer`, `useQueue`, `useRatings`,
+There is no Redux, Zustand or global store. State lives in custom hooks (`usePlayer`, `useQueue`, `useRadio`, `useRatings`,
 `usePlaylists`, `useLibrary`, `useNavigation`, `useSearches`, `useAlbumLoader`, `useNowPlaying`, `usePlayHistory`,
-`useUpdate`…). Their return types are exported and used as props. The only React context is the one that lets any artist
+`useLyrics`, `useUpdate`…); `useShell` calls most of them. Their return types are exported and used as props. The only React context is the one that lets any artist
 name start a search.
 
 ## Navigation
@@ -25,7 +32,8 @@ name start a search.
 `navigation.ts` is pure and unit-tested; `useNavigation.ts` is the hook around it.
 
 - `Page` is a union: `home`, `search`, `explore`, `settings` (appearance, charts, plugins, sharing, backup, updates),
-  `saved`, `liked`, `playlist`, `album`.
+  `saved`, `library`, `liked`, `playlist`, `album`. `library` is the phone's Library tab: the phone shell draws it, and
+  `PageContent` renders nothing for it.
 - `Overlay` (`loading` or `error` with retry) covers the page while an album loads and is not part of history.
 - History behaves like a browser: push, back, forward, at most 50 entries, pushing the same page does nothing.
 - Back and forward on mouse buttons 3 and 4 and Alt+Left/Right. Each page restores its scroll position.
@@ -46,13 +54,16 @@ Chart songs autoplay the matched track. `useLoadedAlbums` holds this session's a
 
 ## Player (`usePlayer.ts`)
 
-- One `Audio` element, `preload='auto'`, whose `src` is the track's local stream URL. Volume persists and defaults to 0.8.
+- One audio output, `preload='auto'`, whose `src` is the track's local stream URL. The output is an `AudioOutput` (the
+  subset of `HTMLAudioElement` the player uses, plus an optional `describe(meta)` for lock-screen text). It is an `Audio`
+  element on the desktop and a native player on the phone, passed in as `createAudio`. Volume persists and defaults to 0.8.
 - It follows the element's events for playing, buffering, time, duration and buffered range, and keeps a per-track
   duration map.
 - Previous restarts the track when more than 3 seconds have played.
 - A watchdog toasts "stuck" after 30 seconds of buffering with no progress.
 - **Media Session API** supplies play, pause, next, previous and seek handlers and the track metadata. That is what gives
-  OS media keys and the Windows media flyout.
+  OS media keys and the Windows media flyout. It is skipped when the WebView has none (Android's), where the native
+  player shows the controls instead.
 - A disliked track is skipped on auto-advance and on Next, but never when the user picks it directly.
 - `PlayerBar` paints the progress bar every frame by writing a CSS variable, so React does not re-render each frame.
 
@@ -62,6 +73,13 @@ A queue is `{label, playlistId?, items: SongRef[], position}`, used for playlist
 torrents. For each position the hook loads that item's torrent in the background (no page change), plays only that
 song and adds the album to the sidebar; a song that fails to load is skipped with a toast. Opening an album page clears
 the queue. `shuffle` is Fisher–Yates; `stepQueue` and `queueEdges` are pure.
+
+## Lyrics and radio
+
+- The lyrics panel (`LyricsPanel.tsx`, `useLyrics.ts`) asks `getLyrics` for the playing song while it is open. The answer
+  comes from LRCLIB; when it has timestamps the active line follows playback.
+- `useRadio.ts` keeps music going when an album or a queue ends: it asks for songs by similar artists (`getRadioSongs`),
+  plays the first it can open, and adds that album to the sidebar. It is on unless turned off in Settings → Sharing.
 
 ## Pages
 

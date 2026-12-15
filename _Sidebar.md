@@ -8,4 +8,5 @@
 - [Plugins and Providers](Plugins-and-Providers)
 - [Security Model](Security-Model)
 - [Renderer](Renderer)
+- [Android App](Android-App)
 - [Build, Test and Release](Build-Test-and-Release)
