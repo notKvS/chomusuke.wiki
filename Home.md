@@ -1,7 +1,7 @@
 # Chomusuke wiki
 
-Chomusuke is a music player that streams audio straight from torrents. It runs on the desktop (Electron) and on Android
-(Tauri), and both apps share one core. The [README](https://github.com/notKvS/chomusuke#readme) lists what it can do
+Chomusuke is a music player that plays from a myriad of sources, and can also stream straight from torrents. It runs
+on the desktop (Electron) and on Android (Tauri), and both apps share one core. The [README](https://github.com/notKvS/chomusuke#readme) lists what it can do
 for listeners. This wiki explains how it is built.
 
 | Page | What it covers |
